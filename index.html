@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ব্যালট বক্সে লাথি</title>
+
+  <style>
+    /* --- বেসিক সেটআপ --- */
+    body {
+      margin: 0; overflow: hidden; background: #000;
+      font-family: "Segoe UI", 'Arial', sans-serif;
+      touch-action: none; user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #game-container {
+      position: relative; width: 100vw; height: 100vh;
+      background: linear-gradient(to bottom, #87CEEB 0%, #E0F7FA 30%, #2E7D32 30%, #1b5e20 100%);
+      overflow: hidden; will-change: transform;
+    }
+
+    #confetti-canvas {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 100;
+    }
+
+    #loader {
+      position: fixed; inset: 0; background: #111; z-index: 200;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      color: white; font-size: 20px; transition: opacity 0.5s ease;
+    }
+    .spinner {
+      width: 40px; height: 40px; border: 4px solid #333; border-top: 4px solid #FFD700;
+      border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    #intro-layer {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.95);
+      z-index: 150; display: none;
+      flex-direction: column; justify-content: center; align-items: center;
+      padding: 20px; text-align: center;
+      opacity: 1; transition: opacity 0.5s ease;
+    }
+    #intro-layer img {
+      max-width: 85%; max-height: 60vh;
+      border: 3px solid #fff; border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    #intro-btn {
+      padding: 12px 40px; font-size: 18px; border: none; border-radius: 50px;
+      background: #2ecc71; color: white; font-weight: 900; cursor: pointer;
+      box-shadow: 0 5px 15px rgba(46, 204, 113, 0.4);
+      animation: pulseBtn 1.5s infinite;
+    }
+    @keyframes pulseBtn { 0%,100%{transform:scale(1);} 50%{transform:scale(1.05);} }
+
+    /* --- ১. স্লোগান (বামে) --- */
+    #slogan-left {
+      position: absolute; top: 10px; left: 10px; z-index: 30;
+      color: #FFD700; font-weight: 800;
+      font-size: clamp(9px, 3vw, 15px);
+      text-shadow: 1px 1px 2px #000; text-align: left;
+      background: rgba(0, 0, 0, 0.6); padding: 5px 8px; border-radius: 8px;
+      border-left: 3px solid #FFD700;
+      pointer-events: none; line-height: 1.3;
+      max-width: 32vw;
+    }
+
+    /* --- ২. বোট গ্রুপ (ডানে) --- */
+    #boat-group-right {
+      position: fixed; top: 10px; right: 10px; z-index: 60;
+      display: flex; flex-direction: column; align-items: center;
+      pointer-events: none; transform-origin: top right;
+      animation: floatGroup 3s ease-in-out infinite;
+      max-width: 32vw;
+    }
+    #boat-group-right img {
+      width: clamp(50px, 18vw, 100px);
+      height: auto; display: block;
+      filter: drop-shadow(0 5px 10px rgba(0,0,0,0.3));
+      animation: boatRock 3s ease-in-out infinite;
+    }
+    .mini-slogan-box {
+      margin-top: -5px;
+      background: #d63031; color: white;
+      font-weight: 900; font-size: clamp(8px, 2.5vw, 11px);
+      padding: 3px 5px; border-radius: 8px;
+      border: 1px solid white;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+      text-align: center; white-space: nowrap;
+      z-index: 61; line-height: 1.2;
+    }
+    @keyframes floatGroup { 0%,100%{transform:translateY(0);} 50%{transform:translateY(5px);} }
+    @keyframes boatRock { 0%,100%{transform:rotate(0deg);} 25%{transform:rotate(-3deg);} 75%{transform:rotate(3deg);} }
+
+    /* --- ৩. স্কোরবোর্ড --- */
+    #ui {
+      position: absolute; 
+      top: 22%;
+      left: 50%; transform: translateX(-50%);
+      z-index: 35; display: flex; align-items: center; gap: 6px;
+      color: #fff; font-size: clamp(11px, 3.5vw, 18px);
+      font-weight: 800;
+      background: #e63946; padding: 4px 12px; border-radius: 20px;
+      border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      white-space: nowrap;
+    }
+    #muteBtn {
+      border: none; border-radius: 50%; width: 24px; height: 24px;
+      cursor: pointer; font-weight: bold; background: rgba(0,0,0,0.3); color: #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 11px;
+    }
+
+    /* --- ৪. গোলপোস্ট --- */
+    #goal-post {
+      position: absolute; 
+      top: 32%;
+      left: 50%; transform: translateX(-50%);
+      font-size: clamp(150px, 50vw, 420px);
+      z-index: 2; pointer-events: none;
+      filter: grayscale(100%) brightness(300%) drop-shadow(0 10px 15px rgba(0,0,0,0.5));
+      line-height: 0;
+    }
+
+    /* --- ৫. গোলকিপার --- */
+    #keeper-container {
+      position: absolute; 
+      top: 50%;
+      left: 50%; transform: translateX(-50%);
+      width: clamp(75px, 22vw, 180px);
+      z-index: 5; pointer-events: none; transition: transform 0.2s ease-out;
+    }
+    #keeper-container img { width: 100%; height: auto; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.5)); }
+    .keeper-laugh { animation: shake 0.5s infinite; }
+    .keeper-cry { animation: bounce 0.4s infinite alternate; }
+
+    /* --- ৬. সালাম ক্যারেক্টার (✅ উপরে উঠানো হয়েছে) --- */
+    #salam-char {
+      position: absolute; 
+      bottom: 2%; /* ⚠️ আগে 0 ছিল, এখন 2% */
+      left: 0;
+      width: clamp(170px, 42vw, 500px);
+      z-index: 10; pointer-events: none;
+      filter: drop-shadow(5px 5px 15px rgba(0,0,0,0.5));
+    }
+    #salam-char img { width: 100%; height: auto; display: block; }
+    .salam-happy { animation: bounceBig 0.6s infinite alternate; }
+    @keyframes bounceBig { from { transform: translateY(0); } to { transform: translateY(-20px); } }
+
+    /* --- বল এবং পা (✅ উপরে উঠানো হয়েছে) --- */
+    #ball-container {
+      position: absolute; bottom: 12%; /* ⚠️ আগে 10% ছিল, এখন 12% */
+      left: 50%;
+      transform: translateX(-50%) rotate(-2deg);
+      display: flex; align-items: center; justify-content: center; z-index: 20;
+      transition: left 0.18s ease; will-change: left, transform, opacity;
+    }
+    #ball { width: clamp(85px, 22vw, 180px); cursor: pointer; position: relative; }
+    #ball img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 15px rgba(0,0,0,0.5)); }
+    
+    /* Static Foot */
+    #static-foot {
+      position: absolute;
+      right: -5%; 
+      bottom: 15%;
+      font-size: clamp(25px, 8vw, 60px);
+      pointer-events: none;
+      filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.5));
+      transform: rotate(-15deg);
+    }
+
+    .line { position: absolute; bottom: 30%; left: 0; width: 100%; height: 2vh; background: #fff; opacity: 0.6; }
+
+    /* কিক এনিমেশন */
+    .ball-goal { animation: shootGoal 0.8s forwards cubic-bezier(0.2, 0.8, 0.2, 1); }
+    @keyframes shootGoal {
+      0% { transform: translateX(-50%) rotate(-2deg) scale(1); }
+      100% { bottom: 65%; transform: translateX(-50%) rotate(720deg) scale(0.3); opacity: 0; }
+    }
+    .ball-miss { animation: shootMiss 0.8s forwards ease-out; }
+    @keyframes shootMiss {
+      0% { transform: translateX(-50%) rotate(-2deg) scale(1); }
+      100% { bottom: 65%; transform: translateX(-50%) rotate(-360deg) scale(0.3); opacity: 0; }
+    }
+
+    #msg {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      font-size: clamp(40px, 12vw, 90px); font-weight: 900;
+      z-index: 50; pointer-events: none; opacity: 0;
+      text-shadow: 2px 2px 0 #000; white-space: nowrap;
+    }
+    .msg-goal { color: #FFD700; }
+    .msg-miss { color: #ff4757; }
+    .show-msg { animation: popMsg 1s forwards; }
+    @keyframes popMsg {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0); }
+      50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -150px) scale(1.5); }
+    }
+
+    /* ওভারলে */
+    #overlay {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.85);
+      display: none;
+      flex-direction: column; justify-content: center; align-items: center;
+      z-index: 100; text-align: center; padding: 15px;
+    }
+    #overlay h1 { color: #fff; font-size: clamp(24px, 7vw, 45px); margin-bottom: 10px; }
+    #final-score { display: none; color: #FFD700; font-size: 20px; font-weight: bold; margin-bottom: 8px; }
+    #best-score-display { display: none; color: #2ecc71; font-size: 16px; margin-bottom: 15px; font-weight: bold; }
+    #overlay .hint { color: #d1d5db; font-size: 11px; margin-top: 14px; opacity: 0.8; }
+    
+    .btn-group { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 250px; }
+    button {
+      padding: 10px 25px; font-size: 18px; border: none; border-radius: 50px;
+      color: #fff; font-weight: 900; cursor: pointer;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3); width: 100%;
+    }
+    #startBtn { background: linear-gradient(45deg, #FF416C, #FF4B2B); }
+    #shareBtn {
+      background: linear-gradient(45deg, #1877F2, #165EAB);
+      display: none; 
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ✅ এক্সট্রা সেফটি ছোট ফোনের জন্য */
+    @media (max-height: 600px) {
+      #ui { top: 20%; }
+      #goal-post { top: 30%; font-size: 140px; }
+      #keeper-container { top: 48%; width: 70px; }
+      #salam-char { width: 35vw; bottom: 1%; } /* ছোট স্ক্রিনেও একটু উপরে */
+      #ball-container { bottom: 11%; }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="loader"><div class="spinner"></div><div id="loading-text">লোড হচ্ছে...</div></div>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <audio id="bg-music" loop preload="auto"><source src="FBDownloader.to-4256735371281819-(320kbps).mp3" type="audio/mpeg"></audio>
+  <audio id="sfx-kick" preload="auto"><source src="kick.mp3" type="audio/mpeg"></audio>
+  <audio id="sfx-goal" preload="auto"><source src="goal.mp3" type="audio/mpeg"></audio>
+  <audio id="sfx-miss" preload="auto"><source src="miss.mp3" type="audio/mpeg"></audio>
+  <audio id="sfx-click" preload="auto"><source src="click.mp3" type="audio/mpeg"></audio>
+
+  <div id="intro-layer">
+    <img src="intro.jpg" alt="Notice">
+    <button id="intro-btn" type="button">CONTINUE ▶</button>
+  </div>
+
+  <div id="boat-group-right" aria-hidden="true">
+    <img src="boat.png" alt="Boat">
+    <div class="mini-slogan-box">
+      সারা বাংলা বেঁধেছে জোট,<br>নৌকা ছাড়া কিসের ভোট?
+    </div>
+  </div>
+
+  <div id="game-container">
+    <div id="slogan-left">
+      জয় বাংলা, জয় বঙ্গবন্ধু...<br>
+      শেখ হাসিনার সালাম নিন,<br>
+      ব্যালট বক্সে লাথি দিন!
+    </div>
+
+    <div id="ui">
+      <div class="pill">GOALS: <span id="score">0</span></div>
+      <div class="pill" style="border-left:1px solid #fff; padding-left:8px;">LIFE: <span id="life">⚽⚽⚽⚽⚽</span></div>
+      <button id="muteBtn">🔊</button>
+    </div>
+
+    <div id="goal-post">🥅</div>
+
+    <div id="keeper-container">
+      <img id="keeper-img" src="defense.png" alt="Keeper">
+    </div>
+
+    <div class="line"></div>
+
+    <div id="salam-char">
+      <img id="salam-img" src="salam.png" alt="Character">
+    </div>
+
+    <div id="ball-container">
+      <div id="ball">
+        <img id="ball-img" src="box.png" alt="Box">
+      </div>
+      <div id="static-foot">🦵</div>
+    </div>
+
+    <div id="msg">GOAL!</div>
+
+    <div id="overlay">
+      <h1 id="overlay-title">ব্যালট বক্সে লাথি</h1>
+      <div id="final-score">Score: 0</div>
+      <div id="best-score-display">Best: 0</div>
+      
+      <div class="btn-group">
+        <button id="startBtn" disabled>ম্যাচ শুরু ▶</button>
+        <button id="shareBtn">Share Score 🚀</button>
+      </div>
+      
+      <div class="hint">সোয়াইপ (Swipe) বা ট্যাপ করে শট নিন</div>
+    </div>
+  </div>
+
+  <script>
+    const keeperDefaultSrc = "defense.png";
+    const keeperLaughSrc   = "laugh.png";
+    const keeperCrySrc     = "cry.png";
+    const salamSrc         = "salam.png";
+    const noSalamSrc       = "no_salam.png";
+    const boxSrc           = "box.png";
+    const boatSrc          = "boat.png";
+    const introSrc         = "intro.jpg";
+
+    const gameContainer = document.getElementById("game-container");
+    const ballAnim      = document.getElementById("ball-container");
+    const ballImg       = document.getElementById("ball-img");
+    const salamImg      = document.querySelector("#salam-char img");
+    const salamDiv      = document.getElementById("salam-char");
+    const keeperImg     = document.getElementById("keeper-img");
+    const keeperCont    = document.getElementById("keeper-container");
+    const msg           = document.getElementById("msg");
+    const scoreEl       = document.getElementById("score");
+    const lifeEl        = document.getElementById("life");
+    
+    const music         = document.getElementById("bg-music");
+    const sfxKick       = document.getElementById("sfx-kick");
+    const sfxGoal       = document.getElementById("sfx-goal");
+    const sfxMiss       = document.getElementById("sfx-miss");
+    const sfxClick      = document.getElementById("sfx-click");
+
+    const loader        = document.getElementById("loader");
+    const introLayer    = document.getElementById("intro-layer");
+    const introBtn      = document.getElementById("intro-btn");
+    const overlay       = document.getElementById("overlay");
+    const overlayTitle  = document.getElementById("overlay-title");
+    const finalScoreEl  = document.getElementById("final-score");
+    const bestScoreEl   = document.getElementById("best-score-display");
+    const startBtn      = document.getElementById("startBtn");
+    const shareBtn      = document.getElementById("shareBtn");
+    const muteBtn       = document.getElementById("muteBtn");
+    const confettiCvs   = document.getElementById("confetti-canvas");
+    const ctx           = confettiCvs.getContext("2d");
+
+    const state = { score: 0, lives: 5, isKicking: false, active: false };
+    let bestScore = parseInt(localStorage.getItem('vp_best')) || 0;
+    let assetsReady = false;
+
+    function playSfx(audio) {
+      if(!music.muted) {
+        audio.currentTime = 0;
+        audio.play().catch(()=>{});
+      }
+    }
+
+    // --- SWIPE LOGIC ---
+    let touchStartX = 0;
+    gameContainer.addEventListener('touchstart', (e) => {
+        if(!state.active || state.isKicking) return;
+        touchStartX = e.touches[0].clientX;
+    }, {passive: false});
+
+    gameContainer.addEventListener('touchend', (e) => {
+        if(!state.active || state.isKicking) return;
+        if(e.target && e.target.id === "muteBtn") return;
+
+        let touchEndX = e.changedTouches[0].clientX;
+        let diffX = touchEndX - touchStartX;
+
+        if(Math.abs(diffX) > 30) {
+            kickBall(diffX < 0 ? "left" : "right");
+        } else {
+            const screenMiddle = window.innerWidth / 2;
+            kickBall(touchEndX < screenMiddle ? "left" : "right");
+        }
+    }, {passive: false});
+
+    gameContainer.addEventListener('mousedown', (e) => {
+        if(!state.active || state.isKicking) return;
+        if(e.target && e.target.id === "muteBtn") return;
+        const x = e.clientX;
+        const screenMiddle = window.innerWidth / 2;
+        kickBall(x < screenMiddle ? "left" : "right");
+    });
+
+    muteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      music.muted = !music.muted;
+      muteBtn.textContent = music.muted ? "🔇" : "🔊";
+      playSfx(sfxClick);
+    });
+
+    shareBtn.addEventListener("click", () => {
+        playSfx(sfxClick);
+        const text = `আমি 'ব্যালট বক্সে লাথি' গেমসে ${state.score} গোল দিয়েছি! আপনি পারবেন আমার রেকর্ড ভাঙতে?`;
+        const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}&quote=${encodeURIComponent(text)}`;
+        window.open(url, '_blank');
+    });
+
+    const assets = [introSrc, keeperDefaultSrc, keeperLaughSrc, keeperCrySrc, salamSrc, noSalamSrc, boxSrc, boatSrc];
+
+    function preloadImages(list) {
+      let loaded = 0;
+      const total = list.length;
+      return new Promise((resolve) => {
+        if (total === 0) resolve();
+        list.forEach((src) => {
+          const img = new Image();
+          img.onload = img.onerror = () => {
+            loaded++;
+            if(document.getElementById("loading-text")) document.getElementById("loading-text").innerText = `লোড হচ্ছে... (${loaded}/${total})`;
+            if (loaded >= total) resolve();
+          };
+          img.src = src;
+        });
+      });
+    }
+
+    async function boot() {
+      await preloadImages(assets);
+      assetsReady = true;
+      loader.style.opacity = "0";
+      setTimeout(() => { loader.style.display = "none"; }, 500);
+      introLayer.style.display = "flex";
+      startBtn.disabled = false;
+    }
+    window.addEventListener("load", boot);
+
+    function closeIntro() {
+      playSfx(sfxClick);
+      introLayer.style.opacity = "0";
+      introLayer.style.pointerEvents = "none";
+      setTimeout(() => {
+        introLayer.style.display = "none";
+        overlay.style.display = "flex";
+      }, 500);
+    }
+    introBtn.onclick = closeIntro;
+
+    function updateUI() {
+      scoreEl.textContent = String(state.score);
+      lifeEl.textContent = "⚽".repeat(Math.max(0, state.lives));
+    }
+
+    function startGame() {
+      if (!assetsReady) return;
+      playSfx(sfxClick);
+      
+      overlayTitle.textContent = "ব্যালট বক্সে লাথি";
+      finalScoreEl.style.display = "none";
+      bestScoreEl.style.display = "none";
+      shareBtn.style.display = "none";
+      overlay.style.display = "none";
+
+      state.score = 0;
+      state.lives = 5;
+      state.isKicking = false;
+      state.active = true;
+      updateUI();
+
+      music.volume = 0.5;
+      music.play().catch(() => {});
+      resetRound(true);
+    }
+    startBtn.onclick = startGame;
+
+    function kickBall(aim) {
+      state.isKicking = true;
+      playSfx(sfxKick);
+
+      const keeperDive = Math.random() < 0.5 ? "left" : "right";
+      const level = Math.min(10, Math.floor(state.score / 3));
+      let goalChance = (aim !== keeperDive) ? (0.90 - level * 0.03) : (0.30 - level * 0.01);
+      const isGoal = Math.random() < Math.max(0.15, Math.min(0.92, goalChance));
+
+      setTimeout(() => {
+        const moveX = keeperDive === "left" ? -50 : 50;
+        keeperCont.style.transform = `translateX(calc(-50% + ${moveX}px))`;
+
+        ballAnim.style.left = aim === "left" ? "40%" : "60%";
+        msg.classList.remove("msg-goal", "msg-miss", "show-msg");
+
+        if (isGoal) {
+          ballAnim.classList.add("ball-goal");
+          msg.textContent = "GOAL!";
+          msg.classList.add("msg-goal", "show-msg");
+          
+          music.volume = 0.1; // Ducking
+          playSfx(sfxGoal);
+          fireConfetti();
+          
+          setTimeout(() => { if(state.active) music.volume = 0.5; }, 2500);
+          
+          setTimeout(() => {
+            state.score++; updateUI();
+            salamImg.src = salamSrc; 
+            salamDiv.classList.add("salam-happy");
+            keeperImg.src = keeperCrySrc;
+            keeperCont.classList.add("keeper-cry");
+          }, 450);
+        } else {
+          ballAnim.style.left = aim === "left" ? "25%" : "75%";
+          ballAnim.classList.add("ball-miss");
+          
+          music.volume = 0.3; // Ducking
+          playSfx(sfxMiss);
+          setTimeout(() => { if(state.active) music.volume = 0.5; }, 1500);
+
+          const isSaved = (aim === keeperDive);
+          msg.textContent = isSaved ? "SAVED!" : "MISS!";
+          msg.classList.add("msg-miss", "show-msg");
+          
+          state.lives--; updateUI();
+          setTimeout(() => {
+            salamDiv.classList.remove("salam-happy");
+            salamImg.src = noSalamSrc;
+            keeperImg.src = keeperLaughSrc;
+            keeperCont.classList.add("keeper-laugh");
+          }, 450);
+        }
+
+        setTimeout(() => {
+          if (state.lives <= 0) gameOver();
+          else resetRound(false);
+        }, 1800);
+      }, 50);
+    }
+
+    function resetRound(hardReset) {
+      ballAnim.classList.remove("ball-goal", "ball-miss");
+      ballAnim.style.left = "50%";
+      msg.classList.remove("show-msg", "msg-goal", "msg-miss");
+      
+      salamImg.src = salamSrc;
+      salamDiv.classList.remove("salam-happy");
+      
+      keeperCont.classList.remove("keeper-laugh", "keeper-cry");
+      keeperCont.style.transform = "translateX(-50%)";
+      keeperImg.src = keeperDefaultSrc;
+      
+      state.isKicking = false;
+      if (hardReset) startBtn.textContent = "ম্যাচ শুরু ▶";
+    }
+
+    function gameOver() {
+      state.active = false;
+      state.isKicking = false;
+      music.pause();
+      music.currentTime = 0;
+
+      if (state.score > bestScore) {
+        bestScore = state.score;
+        localStorage.setItem('vp_best', bestScore);
+      }
+
+      overlayTitle.textContent = "GAME OVER";
+      finalScoreEl.textContent = `Score: ${state.score}`;
+      bestScoreEl.textContent = `Best: ${bestScore} 🏆`;
+      
+      finalScoreEl.style.display = "block";
+      bestScoreEl.style.display = "block";
+      shareBtn.style.display = "block";
+
+      startBtn.textContent = "Play Again 🔄";
+      startBtn.onclick = () => {
+        startBtn.onclick = startGame;
+        startGame();
+      };
+      overlay.style.display = "flex";
+    }
+
+    let particles = [];
+    function fireConfetti() {
+        for(let i=0; i<30; i++) {
+            particles.push({
+                x: window.innerWidth / 2,
+                y: window.innerHeight / 2,
+                vx: (Math.random() - 0.5) * 10,
+                vy: (Math.random() - 0.5) * 10,
+                color: `hsl(${Math.random()*360}, 100%, 50%)`,
+                life: 100
+            });
+        }
+    }
+    
+    function loopConfetti() {
+        ctx.clearRect(0,0,confettiCvs.width,confettiCvs.height);
+        confettiCvs.width = window.innerWidth;
+        confettiCvs.height = window.innerHeight;
+        for(let i=0; i<particles.length; i++) {
+            let p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.2;
+            p.life--;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, 8, 8);
+        }
+        particles = particles.filter(p => p.life > 0);
+        requestAnimationFrame(loopConfetti);
+    }
+    loopConfetti();
+  </script>
+</body>
+</html>
